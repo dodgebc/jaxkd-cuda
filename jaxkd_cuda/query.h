@@ -5,7 +5,6 @@
 #include <cuda_runtime.h>
 #include "common.h"
 
-template <int MAX_K>
 __forceinline__ __device__ void insert_neighbor(
     uint32_t* neighbors,
     float* distances,
@@ -24,7 +23,7 @@ __forceinline__ __device__ void insert_neighbor(
 
 }
 
-template <int MAX_K, int N_DIM>
+template <int N_DIM>
 __forceinline__ __device__ void query_neighbors_impl(
     const float* points, // (N, d)
     const uint32_t* indices, // (N,)
@@ -36,7 +35,7 @@ __forceinline__ __device__ void query_neighbors_impl(
     size_t n_points // points in tree, can be less if only querying upper levels
 ) {
 
-    // initialize distances to infinity
+    // initialize distances to infinity (NOTE: could have local arrays in registers explicitly, not a huge difference but could explore)
     float max_distance = INFINITY;
     #pragma unroll
     for (int i = 0; i < k; ++i) {
@@ -56,20 +55,18 @@ __forceinline__ __device__ void query_neighbors_impl(
         uint32_t parent = (current - uint32_t(1)) / 2;
         uint32_t current_index = indices[current];
         int8_t split_dim = split_dims[current];
+        #pragma unroll
+        for (int i = 0; i < N_DIM; ++i) {
+            current_point[i] = points[current_index * N_DIM + i];
+        }
 
         // update neighbor array if necessary
         if (previous == parent) {
-            #pragma unroll
-            for (int i = 0; i < N_DIM; ++i) {
-                current_point[i] = points[current_index * N_DIM + i];
-            }
-            float current_distance = compute_square_distance<N_DIM>(current_point, query);
+            float current_distance = compute_square_distance<N_DIM>(points + current_index * N_DIM, query);
             if (current_distance < max_distance) {
-                insert_neighbor<MAX_K>(neighbors, distances, current_index, current_distance, k);
+                insert_neighbor(neighbors, distances, current_index, current_distance, k);
                 max_distance = distances[k - 1];
             }
-        } else { // load only necesary dimension
-            current_point[split_dim] = points[current_index * N_DIM + split_dim];
         }
 
         // locate children and determine if far child in range
@@ -81,19 +78,12 @@ __forceinline__ __device__ void query_neighbors_impl(
 
         // determine next node to traverse
         if (previous == parent) {
-            if (near_child < n_points) {
-                next = near_child;
-            } else if (far_in_range) {
-                next = far_child;
-            } else {
-                next = parent;
-            }
+            if (near_child < n_points) next = near_child;
+            else if (far_in_range) next = far_child;
+            else next = parent;
         } else if (previous == near_child) {
-            if (far_in_range) {
-                next = far_child;
-            } else {
-                next = parent;
-            }
+            if (far_in_range) next = far_child;
+            else next = parent;
         } else {
             next = parent;
         }
@@ -108,7 +98,7 @@ __forceinline__ __device__ void query_neighbors_impl(
     }
 }
 
-template <int MAX_K, int N_DIM>
+template <int N_DIM>
 __global__ void query_neighbors_kernel(
     const float* points,
     const uint32_t* indices,
@@ -122,7 +112,7 @@ __global__ void query_neighbors_kernel(
 ) {
     size_t tid = threadIdx.x + blockIdx.x * blockDim.x;
     if (tid >= n_queries) return;
-    query_neighbors_impl<MAX_K, N_DIM>(
+    query_neighbors_impl<N_DIM>(
         points,
         indices,
         split_dims,
@@ -134,7 +124,7 @@ __global__ void query_neighbors_kernel(
     );
 }
 
-template <int MAX_K, int N_DIM>
+template <int N_DIM>
 __host__ void query_neighbors(
     cudaStream_t stream,
     const float* points,
@@ -150,7 +140,7 @@ __host__ void query_neighbors(
     size_t n_threads = n_queries;
     size_t threads_per_block = 256;
     size_t n_blocks = (n_threads + threads_per_block - 1) / threads_per_block;
-    query_neighbors_kernel<MAX_K, N_DIM><<<n_blocks, threads_per_block, 0, stream>>>(
+    query_neighbors_kernel<N_DIM><<<n_blocks, threads_per_block, 0, stream>>>(
         points,
         indices,
         split_dims,
