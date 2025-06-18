@@ -15,6 +15,6 @@ set(CMAKE_CUDA_ARCHITECTURES native)
 
 # Add bindings for cudaKDTree
 add_library(jaxcukd SHARED cukd_bindings.cu)
-target_include_directories(jaxcukd PRIVATE ${XLA_DIR} /home/bendodge/cudaKDTree)
+target_include_directories(jaxcukd PRIVATE ${XLA_DIR} ../../../cudaKDTree)
 set_target_properties(jaxcukd PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # target_link_libraries(jaxcukd PRIVATE cudaKDTree)

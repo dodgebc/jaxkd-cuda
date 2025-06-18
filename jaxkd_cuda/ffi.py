@@ -53,9 +53,7 @@ def count_neighbors(tree, queries, distances, unsigned=False):
         raise ValueError("CUDA query only supports optimized trees for now.")
     call = jax.ffi.ffi_call(
         "jaxkd_cuda_count_neighbors",
-        (
-            jax.ShapeDtypeStruct(distances.shape, jnp.uint32),
-        ),
+        jax.ShapeDtypeStruct(distances.shape, jnp.uint32),
         vmap_method="sequential",
     )
     counts = call(points, jnp.asarray(indices, dtype=jnp.uint32), split_dims, queries, distances)

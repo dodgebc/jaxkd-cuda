@@ -13,7 +13,7 @@ execute_process(
 message(STATUS "XLA include directory: ${XLA_DIR}")
 
 # Set CUDA architecture
-set(CMAKE_CUDA_ARCHITECTURES native)
+set(CMAKE_CUDA_ARCHITECTURES all-major)
 
 add_library(${SKBUILD_PROJECT_NAME} SHARED ${CMAKE_CURRENT_SOURCE_DIR}/${SKBUILD_PROJECT_NAME}/bindings.cu)
 target_include_directories(${SKBUILD_PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/${SKBUILD_PROJECT_NAME} ${XLA_DIR})

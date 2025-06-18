@@ -86,11 +86,6 @@ XLA_FFI_DEFINE_HANDLER_SYMBOL(
 );
 
 
-
-
-
-
-
 // Test build tree (for benchmarking or debugging)
 ffi::Error build_test_impl(
     ffi::Buffer<ffi::F32> points,
