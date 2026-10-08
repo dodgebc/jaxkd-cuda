@@ -11,7 +11,7 @@ execute_process(
 message(STATUS "XLA include directory: ${XLA_DIR}")
 
 # Set CUDA architecture
-set(CMAKE_CUDA_ARCHITECTURES native)
+set(CMAKE_CUDA_ARCHITECTURES all-major)
 
 # Add bindings for cudaKDTree
 add_library(jaxcukd SHARED cukd_bindings.cu)
